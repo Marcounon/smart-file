@@ -71,6 +71,9 @@ object InsightEngine {
             val d = LocalDate.parse(it.date)
             !d.isBefore(end.minusDays(13)) && !d.isAfter(end)
         }
+        // Days where every meal was ticked, written in or skipped count as a food
+        // log, used when no nutrition app has shared intake for that day.
+        val fullDays = plans.filter { it.complete }.associateBy { it.date }
         fun slopeWeek(pick: (DailySnapshot) -> Double?) = Trends.slopePerDay(Trends.series(w, pick))?.times(7)
         val cardioFreeWeeks = (0 until (days / 7)).count { i ->
             val wk = Trends.window(history, end.minusDays(i * 7L), 7)
@@ -88,8 +91,10 @@ object InsightEngine {
             weightSlopeKgWeek = slopeWeek { it.weightKg },
             leanSlopeKgWeek = slopeWeek { it.leanMassKg },
             weighIns = w.count { it.weightKg != null },
-            loggedIntakeKcal = w.mapNotNull { it.intakeKcal }.takeIf { it.size >= 7 }?.average(),
-            loggedProteinG = w.mapNotNull { it.intakeProteinG }.takeIf { it.size >= 7 }?.average(),
+            loggedIntakeKcal = w.mapNotNull { it.intakeKcal ?: fullDays[it.date]?.loggedKcal()?.toDouble() }
+                .takeIf { it.size >= 7 }?.average(),
+            loggedProteinG = w.mapNotNull { it.intakeProteinG ?: fullDays[it.date]?.loggedProteinG()?.toDouble() }
+                .takeIf { it.size >= 7 }?.average(),
             mealAdherence = if (planWindow.size >= 5) planWindow.sumOf { it.eaten.size } / (planWindow.size * 3.0) else null,
             restingHrSlopeWeek = slopeWeek { it.restingHr?.toDouble() },
             hrvSlopeWeek = slopeWeek { it.hrvMs },

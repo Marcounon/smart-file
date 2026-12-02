@@ -83,10 +83,10 @@ fun TodayScreen(state: UiState, vm: AppViewModel, connect: () -> Unit, goTo: (In
                     Triple("burn est.", t.tdee.toString(), "kcal"),
                 )
                 state.meals?.let { m ->
-                    val eaten = state.plan?.eaten?.size ?: 0
-                    Muted(m.meals.joinToString("  •  ") { it.recipe.name })
+                    val menu = m.meals.map { it.recipe.name } + m.custom.values.map { it.name } + m.extras.map { it.name }
+                    Muted(menu.joinToString("  •  "))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Muted("$eaten of 3 meals eaten", Modifier.weight(1f))
+                        Muted("Eaten so far: ${m.eatenKcal} kcal, ${m.eatenProteinG} g protein", Modifier.weight(1f))
                         TextButton(onClick = { goTo(1) }) { Text("See meals") }
                     }
                 }

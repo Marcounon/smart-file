@@ -43,7 +43,9 @@ Connect and are not available.
 ## What it does with the data
 
 - **Targets** — expenditure is the 7-day average burn from the watch (falling back to BMR x a step-based factor). The goal sliders (muscle gain, fat loss, cardiovascular health, longevity, energy & recovery) are blended by ratio into a surplus or deficit, protein per kg, fat and fibre. Short sleep, a strength session or an unusually active day adjust that day's numbers. "Why these numbers?" on the Meals tab lists each step.
-- **Meals** — 48 recipes scored against the day's calories, protein and fat plus the food qualities your goals favour (omega-3, fibre, Mediterranean and so on), scaled to portion, rotated daily, and filtered by diet. Swap any meal; tick off what you ate.
+- **Meals** — 48 recipes scored against the day's calories, protein and fat plus the food qualities your goals favour (omega-3, fibre, Mediterranean and so on), scaled to portion, rotated daily, and filtered by diet. For each meal you can swap it, tick it off as eaten, **skip** it, or **log your own** (name, calories and protein required; carbs, fat and fibre optional).
+- **Supplements & extras** — one-tap presets (protein shake, bar, yogurt and so on) whose calories and protein you can edit before saving, or a fully manual entry.
+- **Rebalancing** — whatever is eaten, written in or skipped comes off the day's budget, and the meals still open are re-portioned around it. The Meals tab shows eaten-so-far and what is left. Days where all three meals are accounted for also act as a food log for the diagnostics.
 - **Milestones** — a target value and date for weight, body fat, lean mass, resting HR, VO2 max, sleep, weekly strength sessions, weekly cardio minutes or steps.
 - **Why you're behind** — rule-based checks over the last four weeks: intake implied by your weight trend versus the plan, falling calorie burn, low steps, short or irregular sleep, too little strength or cardio work, lean-mass loss, signs of under-recovery, unrealistic deadlines, sparse weigh-ins, and how often you followed the meals.
 

@@ -148,13 +148,40 @@ enum class MealSlot(val label: String, val share: Double) {
     DINNER("Dinner", 0.38),
 }
 
-/** The user's choices for one day: which recipe they swapped to and what they actually ate. */
+/**
+ * Food the user typed in themselves: a supplement, a snack, or a whole meal
+ * that replaces a suggestion. Calories and protein are required because they
+ * drive every goal; the other macros count as zero when left blank.
+ */
+@Serializable
+data class LoggedFood(
+    val id: Long,
+    val name: String,
+    val kcal: Int,
+    val proteinG: Int,
+    val carbsG: Int? = null,
+    val fatG: Int? = null,
+    val fiberG: Int? = null,
+)
+
+/** The user's choices for one day: swaps, skips, their own entries, and what they actually ate. */
 @Serializable
 data class DayPlan(
     val date: String,
     val chosen: Map<MealSlot, String> = emptyMap(),
+    /** Suggested meals ticked off as eaten. */
     val eaten: Set<MealSlot> = emptySet(),
-)
+    /** Portion of each eaten suggestion, frozen so later edits can't rewrite it. */
+    val servings: Map<MealSlot, Double> = emptyMap(),
+    val skipped: Set<MealSlot> = emptySet(),
+    /** A written-in meal that replaces the suggestion for that slot. */
+    val custom: Map<MealSlot, LoggedFood> = emptyMap(),
+    /** Supplements and anything else eaten outside the three meals. */
+    val extras: List<LoggedFood> = emptyList(),
+) {
+    /** True once every meal is accounted for, so the day's logged total is a full day. */
+    val complete: Boolean get() = MealSlot.entries.all { it in eaten || it in skipped || it in custom }
+}
 
 @Serializable
 data class AppData(

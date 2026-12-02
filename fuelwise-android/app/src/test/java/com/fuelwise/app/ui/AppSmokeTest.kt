@@ -1,14 +1,17 @@
 package com.fuelwise.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +44,22 @@ class AppSmokeTest {
         rule.onAllNodesWithText("Swap").onFirst().performScrollTo().performClick()
         rule.onAllNodesWithText("Mark eaten").onFirst().performScrollTo().performClick()
         rule.onNodeWithText("✓ Eaten").assertIsDisplayed()
+
+        // Skip lunch, add a shake with edited numbers, and write in dinner.
+        rule.onAllNodesWithText("Skip")[1].performScrollTo().performClick()
+        rule.onNodeWithText("Undo skip").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Protein shake (water)", substring = true).performScrollTo().performClick()
+        rule.onNodeWithText("Calories *").performScrollTo().performTextReplacement("150")
+        rule.onNodeWithText("Save entry").performScrollTo().performClick()
+        rule.onNodeWithText("150 kcal   P 24 g", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText("Log my own").onLast().performScrollTo().performClick()
+        rule.onNodeWithText("What you ate").performScrollTo().performTextInput("Chicken burrito")
+        rule.onNodeWithText("Save entry").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText("Calories *").performTextInput("750")
+        rule.onNodeWithText("Protein g *").performTextInput("42")
+        rule.onNodeWithText("Save entry").performScrollTo().performClick()
+        rule.onNodeWithText("Chicken burrito").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Eaten so far:", substring = true).performScrollTo().assertIsDisplayed()
         shot("2-meals")
 
         rule.onNodeWithText("Goals").performClick()

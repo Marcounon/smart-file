@@ -10,6 +10,7 @@ import com.fuelwise.app.core.DayPlan
 import com.fuelwise.app.core.Goal
 import com.fuelwise.app.core.Habits
 import com.fuelwise.app.core.InsightEngine
+import com.fuelwise.app.core.LoggedFood
 import com.fuelwise.app.core.MealPlanner
 import com.fuelwise.app.core.MealSlot
 import com.fuelwise.app.core.Metric
@@ -170,18 +171,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun swap(slot: MealSlot) {
         val meals = _state.value.meals ?: return
+        if (meals.find(slot) == null) return
         val next = MealPlanner.nextAlternative(slot, meals)
-        editPlan { it.copy(chosen = it.chosen + (slot to next), eaten = it.eaten - slot) }
+        editPlan { it.copy(chosen = it.chosen + (slot to next), eaten = it.eaten - slot, servings = it.servings - slot) }
     }
 
     fun toggleEaten(slot: MealSlot) {
         val meals = _state.value.meals ?: return
+        val meal = meals.find(slot) ?: return
         editPlan { p ->
-            // Pin what was on screen so a later goal change can't rewrite what was eaten.
-            val pinned = p.chosen + meals.meals.associate { it.slot to it.recipe.id }
-            if (slot in p.eaten) p.copy(eaten = p.eaten - slot) else p.copy(chosen = pinned, eaten = p.eaten + slot)
+            if (slot in p.eaten) p.copy(eaten = p.eaten - slot, servings = p.servings - slot)
+            // Freeze the recipe and portion on screen so later changes can't rewrite what was eaten.
+            else p.copy(
+                chosen = p.chosen + (slot to meal.recipe.id),
+                servings = p.servings + (slot to meal.servings),
+                eaten = p.eaten + slot,
+            )
         }
     }
+
+    /** Skipping hands the meal's calories and protein to the meals still open. */
+    fun setSkipped(slot: MealSlot, skipped: Boolean) = editPlan { p ->
+        if (skipped) p.copy(skipped = p.skipped + slot, eaten = p.eaten - slot, servings = p.servings - slot, custom = p.custom - slot)
+        else p.copy(skipped = p.skipped - slot)
+    }
+
+    private fun nextFoodId(p: DayPlan) = ((p.custom.values + p.extras).maxOfOrNull { it.id } ?: 0) + 1
+
+    /** Replaces the suggestion for [slot] with a meal the user wrote in. */
+    fun logOwnMeal(slot: MealSlot, food: LoggedFood) = editPlan { p ->
+        p.copy(
+            custom = p.custom + (slot to food.copy(id = nextFoodId(p))),
+            skipped = p.skipped - slot, eaten = p.eaten - slot, servings = p.servings - slot,
+        )
+    }
+
+    fun clearOwnMeal(slot: MealSlot) = editPlan { it.copy(custom = it.custom - slot) }
+
+    fun addExtra(food: LoggedFood) = editPlan { p -> p.copy(extras = p.extras + food.copy(id = nextFoodId(p))) }
+
+    fun removeExtra(id: Long) = editPlan { p -> p.copy(extras = p.extras.filter { it.id != id }) }
 
     companion object {
         const val NO_DATA = "Health Connect is linked but has no data yet. Turn on Health Connect sharing " +

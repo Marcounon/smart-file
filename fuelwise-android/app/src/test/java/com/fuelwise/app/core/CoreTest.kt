@@ -133,6 +133,83 @@ class CoreTest {
         assertEquals(16, seen.toSet().size)
     }
 
+    private val shake = LoggedFood(1, "Protein shake", 120, 24)
+    private fun dayTargets() = NutritionEngine.targets(profile, GoalWeights(), steady(), today)
+    private fun planned(plan: DayPlan, t: NutritionTargets = dayTargets()) =
+        MealPlanner.plan(today, t, GoalWeights(), DietStyle.OMNIVORE, plan)
+
+    @Test fun skippedMealMovesItsCaloriesToTheOthers() {
+        val t = dayTargets()
+        val full = planned(DayPlan(today.toString()), t)
+        val day = planned(DayPlan(today.toString(), skipped = setOf(MealSlot.BREAKFAST)), t)
+        assertEquals(listOf(MealSlot.LUNCH, MealSlot.DINNER), day.meals.map { it.slot })
+        assertNull(day.find(MealSlot.BREAKFAST))
+        assertTrue(day[MealSlot.LUNCH].kcal > full[MealSlot.LUNCH].kcal)
+        assertTrue("kcal ${day.kcal} vs ${t.kcal}", abs(day.kcal - t.kcal) < t.kcal * 0.12)
+        assertEquals(1, day.settled)
+        assertTrue(planned(DayPlan(today.toString(), skipped = MealSlot.entries.toSet()), t).meals.isEmpty())
+    }
+
+    @Test fun supplementsCountTowardTheDayAndShrinkTheMeals() {
+        val t = dayTargets()
+        val without = planned(DayPlan(today.toString()), t)
+        val bar = LoggedFood(2, "Mass gainer", 600, 50, 80, 8)
+        val with = planned(DayPlan(today.toString(), extras = listOf(shake, bar)), t)
+        assertTrue(with.meals.sumOf { it.kcal } < without.meals.sumOf { it.kcal } - 400)
+        assertTrue("kcal ${with.kcal} vs ${t.kcal}", abs(with.kcal - t.kcal) < t.kcal * 0.12)
+        assertEquals(720, with.eatenKcal)
+        assertEquals(74, with.eatenProteinG)
+        // Missing macros on a write-in count as zero rather than breaking the totals.
+        assertEquals(with.meals.sumOf { it.carbsG } + 80, with.carbsG)
+    }
+
+    @Test fun writtenInMealReplacesTheSuggestion() {
+        val t = dayTargets()
+        val burrito = LoggedFood(1, "Burrito", 900, 35, 95, 38, 9)
+        val day = planned(DayPlan(today.toString(), custom = mapOf(MealSlot.LUNCH to burrito)), t)
+        assertNull(day.find(MealSlot.LUNCH))
+        assertEquals(900, day.eatenKcal)
+        assertTrue(day[MealSlot.DINNER].kcal < planned(DayPlan(today.toString()), t)[MealSlot.DINNER].kcal)
+        assertTrue("kcal ${day.kcal} vs ${t.kcal}", abs(day.kcal - t.kcal) < t.kcal * 0.12)
+    }
+
+    @Test fun eatenMealIsFrozenWhenTheDayChangesAroundIt() {
+        val t = dayTargets()
+        val breakfast = planned(DayPlan(today.toString()), t)[MealSlot.BREAKFAST]
+        val eaten = DayPlan(
+            today.toString(), chosen = mapOf(MealSlot.BREAKFAST to breakfast.recipe.id),
+            eaten = setOf(MealSlot.BREAKFAST), servings = mapOf(MealSlot.BREAKFAST to breakfast.servings),
+        )
+        val later = planned(eaten.copy(extras = listOf(shake.copy(kcal = 900)), skipped = setOf(MealSlot.LUNCH)), t)
+        assertEquals(breakfast.recipe.id, later[MealSlot.BREAKFAST].recipe.id)
+        assertEquals(breakfast.kcal, later[MealSlot.BREAKFAST].kcal)
+        assertEquals(breakfast.kcal + 900, later.eatenKcal)
+        assertEquals(breakfast.kcal + 900, eaten.copy(extras = listOf(shake.copy(kcal = 900))).loggedKcal())
+    }
+
+    @Test fun overBudgetDayStillOffersASmallMeal() {
+        val huge = LoggedFood(1, "Buffet", 4000, 150)
+        val day = planned(DayPlan(today.toString(), custom = mapOf(MealSlot.LUNCH to huge)))
+        assertEquals(2, day.meals.size)
+        assertTrue(day.meals.all { it.kcal in 150..450 })
+    }
+
+    @Test fun fullyLoggedDaysActAsAFoodLog() {
+        val burger = LoggedFood(1, "Burger", 1100, 45)
+        fun logged(ago: Long) = DayPlan(
+            today.minusDays(ago).toString(), skipped = setOf(MealSlot.BREAKFAST),
+            custom = mapOf(MealSlot.LUNCH to burger, MealSlot.DINNER to burger), extras = listOf(shake),
+        )
+        assertTrue(logged(1).complete)
+        assertEquals(2320, logged(1).loggedKcal())
+        assertEquals(114, logged(1).loggedProteinG())
+        assertTrue(!logged(1).copy(skipped = emptySet()).complete)
+        assertNull(InsightEngine.habits(steady(), (1L..6L).map(::logged), today).loggedIntakeKcal)
+        val h = InsightEngine.habits(steady(), (1L..8L).map(::logged), today)
+        assertEquals(2320.0, h.loggedIntakeKcal!!, 1e-9)
+        assertEquals(114.0, h.loggedProteinG!!, 1e-9)
+    }
+
     private fun weightGoal(target: Double) =
         Milestone(1, Metric.WEIGHT, 85.0, target, today.minusDays(39).toString(), today.plusDays(40).toString())
 
